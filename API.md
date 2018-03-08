@@ -1,5 +1,3 @@
-# API
-
 ## Introduction
 
 > API Version 1.0, at time of writing.
