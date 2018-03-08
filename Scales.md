@@ -18,12 +18,12 @@ The folder and file structure for a feature complete scale is shown below:
 
 A brief description for each of the above is as follows:
 - `scale_root` - contains everything required to create a scale and install it, but should not include 3rd party data such as binaries.
-- `scale_name` - the name of the scale and the actual scale module.
- - `__init__.py` - the metadata for the scale and used to instantiate it.
- - `commands.py` - the command component used to execute commands on a sample.
- - `interface.py` - the interface component used to interact with external services in accordance with the sample in question.
- - `upload.py` - the upload component used to extend the supported upload methods provided by Snake.
- - `scale_name.conf` - the scale's configuration file used to provide the scale with configurable settings.
+  - `scale_name` - the name of the scale and the actual scale module.
+    - `__init__.py` - the metadata for the scale and used to instantiate it.
+    - `commands.py` - the command component used to execute commands on a sample.
+    - `interface.py` - the interface component used to interact with external services in accordance with the sample in question.
+  - `upload.py` - the upload component used to extend the supported upload methods provided by Snake.
+  - `scale_name.conf` - the scale's configuration file used to provide the scale with configurable settings.
 - `setup.py` - part of setuptools used to enable easy installation of the scale.
 
 ## General
