@@ -1,36 +1,49 @@
-# Scales
-
 ## Introduction
 
-Scales provide the power to Snake, for this reason they have been designed for ease of creation.
-This page explains each of the components work and describes how to create them.
-The complete structure of a scale usually looks like the following:
+Scales are a core part of Snake and are used to extend and enrich Snake's capability.
+For these reasons a careful amout time and consideration has been invested to ensure that scales are easy to write while also being powerful.
+This page explains how each of the components works and provides examples.
+The folder and file structure for a feature complete scale is shown below:
 
-> scale\_name<br>
-> |\_ \_\_init\_\_.py<br>
-> |\_ commands.py<br>
-> |\_ interface.py<br>
-> |\_ upload.py<br>
-> |\_ scale\_name.conf<br>
-> setup.py<br>
+```
+<SCALE_ROOT>
+|- <SCALE_NAME>
+|  |- __init__.py
+|  |- commands.py
+|  |- interface.py
+|  |- upload.py
+|  `- <SCALE_NAME>.conf
+`- setup.py
+```
+
+A brief description for each of the above is as follows:
+- `scale_root` - contains everything required to create a scale and install it, but should not include 3rd party data such as binaries.
+- `scale_name` - the name of the scale and the actual scale module.
+ - `__init__.py` - the metadata for the scale and used to instantiate it.
+ - `commands.py` - the command component used to execute commands on a sample.
+ - `interface.py` - the interface component used to interact with external services in accordance with the sample in question.
+ - `upload.py` - the upload component used to extend the supported upload methods provided by Snake.
+ - `scale_name.conf` - the scale's configuration file used to provide the scale with configurable settings.
+- `setup.py` - part of setuptools used to enable easy installation of the scale.
 
 ## General
 
-The only mandatory part of a scale is `__init__.py` which is used to describe everything about the scale (although without any components the scale will be useless).
-
 ### \_\_init\_\_.py
 
-The template for `__init__.py`, see below:
+This is the only mandatory part of a scale and is used to provide essential information about it, such as: name, version, author, etc.
+> Note: While a scale with just an `__init__.py` file is valid, without any components it will offer no functionality.
+
+Below is an example for `__init__.py`:
 
 ```python
 from snake.scale import scale
 
 
-NAME = "demo"
+NAME = "plane"
 VERSION = "1.0"
 
-AUTHOR = "demo gods"
-AUTHOR_EMAIL = "demo@gods.com"
+AUTHOR = "Samuel L. Jackson"
+AUTHOR_EMAIL = "snakes@plane.air"
 
 DESCRIPTION = "a demo scale"
 
@@ -44,13 +57,15 @@ __scale__ = scale(
     description=DESCRIPTION,
     version=VERSION,
     author=AUTHOR,
-    supports=[
+    supports=[  # Used to restrict the scale to certain sample file types
     ],
 )
 ```
 
-NOTE: The supports field is used to restrict the scale to a certain file type.
-For example, the volatility scale is only useful to memory files hence the scale could be restricted as follows:
+To elaborate on the `supports` field, this is used to prevent Snake from enabling scales for incompatible samples.
+There are two sample types in Snake: `files` & `memories`.
+Restricting on these types provides enough granularity to restrict scales sufficiently while not hindering the analyst.
+For example, the volatility scale is only useful to memories hence the scale could be restricted as follows:
 
 ```python
 from snake.scale import scale, FileType
@@ -63,12 +78,25 @@ __scale__ = scale(
 )
 ```
 
+### scale_name.conf
+
+This file is used to provide a scale and its components with user configurable variables.
+This is increasingly useful when a scale requires bespoke settings as sane defaults would not be sufficient, such as the path to YARA rules for the YARA scale.
+When creating the configuration file for a scale it must be named `<SCALE_NAME.conf>`, written in YAML and reside in the scale's folder.
+Within a scale it is accessed like so:
+
+```python
+from snake import config
+
+
+config.snake_config['VAR']  # Accessing Snake's global variables
+config.scale_configs['SCALE_NAME']['VAR']  # Accessing the scale's variables from its .conf
+```
+
 ### setup.py
 
-While not mandatory it is also recommended to provide the setuptools file `setup.py` as well to enable installation through pip.
-Such a template for `setup.py` is below:
-
-> Generally the only parts in `setup.py` that need changing are those in \<BRACKETS\>.
+While not mandatory to scale creation, this file is highly recommended as it will easy scale installation and enable pip support.
+Below is a template for `setup.py` where in most cases amending the \<KEYWORDS\> should be sufficient.
 
 ```python
 from setuptools import setup
@@ -107,13 +135,70 @@ setup(
 )
 ```
 
-## Commands
+## Components
 
-This component is used for executing commands on samples stored in Snake.
-All command output is JSON and stored within Snake's database.
-To create a command component, the file `commands.py` must exist in the scale's directory and subclass the `Commands` class.
-For Snake to know which functions in the subclass are commands, they must follow a set prototype and be decorated with the `commands` decorator.
-Below is an example that will provide SHA512 hashing support:
+### Commands
+
+The commands component is designed for one thing and one thing only, to execute commands on a sample.
+For a scale to provide command functionality it must contain the `commands.py` file and subclass the `Commands` class.
+Any class that subclasses the `Commands` class must implement the abstract function `check`.
+This function is used by Snake to perform sanity checks (related to the scale) before loading the scale or executing any of its commands.
+For Snake to know which of the functions in the subclass are commands the `command` decorator must be used and the function prototype adhered.
+A command function must return output that is JSON serialisable and is stored in Snake's database.
+
+#### Prototypes
+
+##### Command
+
+The prototype for a command function must look like the following:
+
+```python
+# args (dict) - the arguments passed by the user as described in the `args` field of the `command` decorator
+# file (FileStorage) - the `FileStorage` object, which provides the information required to execute a command on a scale, such as its path
+# opts (dict) - the dictionary passed to the `command` decorator
+def func(self, args, file, opts)
+```
+
+#### Decorators
+
+##### Command
+
+The `command` decorator marks a function as a command:
+
+```python
+from snake import fields
+from snake import scale
+
+# args (dict) - any additional arguments required by the command, these could be mandatory or optional
+# info (str) - a description for the command
+# mime (str) - restrict the command to certain MIME types (currently only used by `autorun` decorator)
+@scale.command({
+    'args': {
+        'rule': fields.Str(required=False)
+    },
+    'info': 'description about the command',
+    'mime': 'application/x-dosexec'
+})
+def a_func(self, args, file, opts)
+```
+
+##### Autorun
+
+The `autorun` decorator is used to tell snake that a command should be run automatically on a newly uploaded sample.
+
+```python
+from snake import scale
+
+@scale.autorun
+@scale.command({
+    'info': 'calculates the sha512 hash for the file'
+})
+def a_func(self, args, file, opts):
+```
+
+#### Example
+
+With the above in mind, below is an example which would allow a scale to provide Snake with the ability to calculate the SHA512 digest of a sample.
 
 ```python
 import hashlib
@@ -122,7 +207,7 @@ from snake import scale
 
 
 class Commands(scale.Commands):
-    def check(self):  # Check is run on scale load and anytime a command is to be executed
+    def check(self):
         pass  # No checks required, this is all python...
 
     @scale.command({
@@ -137,69 +222,75 @@ class Commands(scale.Commands):
         return {'sha512_digest': sha512_digest}
 ```
 
-### Prototype
+### Interface
 
-The prototype for a command function is as follow:
+The interface component is used to enable Snake to query other services about its samples.
+For a scale to provide interface functionality it must contain the `interface.py` file and subclass the `Interface` class.
+Any class that subclasses the `Interface` class must implement the abstract function `check`.
+This function is used by Snake to perform sanity checks (related to the scale) before loading the scale or interacting with a service.
+For Snake to know which of the functions in the subclass are commands for interacting with a service the `pull`/`push` decorators must be used and the function prototypes adhered.
+An interface command function must return output that is JSON serialisable.
+
+#### Prototypes
+
+##### Command
+
+The prototype for a command function must look like the following:
 
 ```python
+# args (dict) - the arguments passed by the user as described in the `args` field of the `command` decorator
+# file (FileStorage) - the `FileStorage` object, which provides the information required to execute a command on a scale, such as its path
+# opts (dict) - the dictionary passed to the `command` decorator
 def func(self, args, file, opts)
 ```
 
-args - the arguments passed by the user as described in the `args` field of the `command` decorator.
+#### Decorators
 
-file - the `FileStorage` object which provides the information required to execute commands on the file, such as its path.
+##### Pull
 
-opts - the dictionary passed to the `commands` decorator.
-
-### Decorators
-
-#### autorun
-
-The `autorun` decorator is used to tell snake that the command should be run automatically on an uploaded file.
+The `pull` decorator is used to get information from a service.
 
 ```python
-[snip]
-    @autorun
-    @scale.command({
-        'info': 'calculates the sha512 hash for the file'
-    })
-    def sha512_digest(self, args, file, opts):
-[snip]
-```
-
-#### command
-
-The `command` decorator is used to mark a function as a command.
-
-```python
-[snip]
+from snake import scale
 from snake import fields
-[snip]
-    @scale.command({
-        'args': {
-            'rule': fields.Str(required=False)
-        },
-        'info': 'description about the command',
-        'mime': 'application/x-dosexec'
-    })
-[snip]
 
+# args (dict) - any additional arguments required by the command, these could be mandatory or optional
+# info (str) - a description for the command
+# mime (str) - restrict the command to certain MIME types (currently unused)
+@scale.pull({
+    'args': {
+        'cache': fields.Bool(required=False)
+    },
+    'info': 'description about the command',
+    'mime': 'application/x-dosexec'
+})
+def a_func(self, args, file, opts):
 ```
 
-args - any additional arguments required by the command, these could be mandatory or optional.
+#### Push
 
-info - a description for the command.
+The `push` decorator is used to post information to a service.
 
-mime - restrict the command to certain MIME types (currently only used by `autorun` decorator).
+```python
+from snake import scale
+from snake import fields
 
-## Interface
+# args (dict) - any additional arguments required by the command, these could be mandatory or optional
+# info (str) - a description for the command
+# mime (str) - restrict the command to certain MIME types (currently unused)
+@scale.push({
+    'args': {
+        'machine': fields.Str(required=False)
+    },
+    'info': 'description about the command',
+    'mime': 'application/x-dosexec'
+})
+def a_func(self, args, file, opts):
+```
 
-This component is used for enabling Snake to interface with 3rd party application's APIs.
-All command output is JSON but unlike commands the output is not stored in Snake's database.
-Hence queries are effectively live.
-To create an interface component, the file `interface.py` must exist in the scale's directory and subclass the `Interface` class.
-For Snake to know which functions in the subclass are interface commands, they must follow a set prototype and be decorated with either `push` or  `pull`.
-Below is a benign example (see the scales repository for real examples):
+#### Example
+
+With the above in mind, below is an example which would allow a scale to provide Snake with the ability to retrieve information about a sample from an imaginary service.
 
 ```python
 import requests
@@ -223,83 +314,52 @@ class Interface(scale.Interface):
     })
     def info(self, args, file, opts):
         try:
-            j = requests.get(DEMO_API + '/' + file.sha256_digest + '/info', headers=HEADERS).json()
+            resp = requests.get(DEMO_API + '/' + file.sha256_digest + '/info', headers=HEADERS)
         except requests.exceptions.RequestException:
-            raise error.InterfaceError("failed to connect to Cuckoo")
-        return json
+            raise error.InterfaceError("failed to connect to demo")
+        return resp.json()
 ```
 
-### Prototype
+### Upload
 
-The prototype for an interface function is as follow:
+The upload component is used to enable Snake to acquire samples from a variety of methods.
+For a scale to provide interface functionality it must contain the `upload.py` file and subclass the `Upload` class.
+
+### Functions
+
+Unlike the other components an upload component can only provide one upload function and therefore does no use decorators.
+Instead, three functions must be implemented.
+
+#### Arguments
+
+Any additional arguments required by the upload function, these could be mandatory or optional.
 
 ```python
-def func(self, args, file, opts)
+def arguments(self)
 ```
 
-args - the arguments passed by the user as described in the `args` field of the `pull` or `push` decorator.
-
-file - the `FileStorage` object which provides the information required to execute commands on the file, such as its path.
-
-opts - the dictionary passed to the `pull` or `push` decorator.
-
-### Decorators
-
-#### pull
-
-The `pull` decorator is used to get information from an API.
+#### Description
+A description for the upload function.
 
 ```python
-[snip]
-from snake import fields
-[snip]
-    @scale.pull({
-        'args': {
-            'rule': fields.Str(required=False)
-        },
-        'info': 'description about the command',
-        'mime': 'application/x-dosexec'
-    })
-[snip]
-
+def info(self)
 ```
 
-args - any additional arguments required by the command, these could be mandatory or optional.
+#### Upload
 
-info - a description for the command.
-
-mime - restrict the command to certain MIME types (currently unused).
-
-#### push
-
-The `push` decorator is used to post information to an API.
+The function to acquire the file for snake.
+It must return the name of the file placed in the `working_dir`.
 
 ```python
-[snip]
-from snake import fields
-[snip]
-    @scale.push({
-        'args': {
-            'rule': fields.Str(required=False)
-        },
-        'info': 'description about the command',
-        'mime': 'application/x-dosexec'
-    })
-[snip]
-
+# args (dict) - the arguments passed by the user as described in the `args` field of the `pull` or `push` decorator.
+# working_dir (str) - the directory to place the acquired file in, the name of the file is returned by the upload function.
+def upload(self, args, working_dir)
 ```
 
-args - any additional arguments required by the command, these could be mandatory or optional.
+#### Example
 
-info - a description for the command.
-
-mime - restrict the command to certain MIME types (currently unused).
-
-## Upload
-
-This component is used to provide Snake with the ability to perform custom uploads.
-To create an upload component, the file `upload.py` must exist in the scale's directory and subclass the `Upload` class.
-Below is an example taken from the URL scale:
+With the above in mind, below is an example which would allow a scale to provide Snake with the ability acquire files from a given URL.
+> Note: Taken from the URL scale.
 
 ```python
 from os import path
@@ -360,49 +420,23 @@ class Upload(scale.Upload):
         return name
 ```
 
-### Functions
-
-Unlike the other components an upload component can only provide one upload function it does no use decorators.
-Instead, functions are used.
-
-```python
-def arguments(self)  # Any additional arguments required by the upload function, these could be mandatory or optional.
-```
-
-```python
-def info(self)  # A description for the upload function.
-```
-
-```python
-def upload(self, args, working_dir)   # The function to acquire the file for snake.
-```
-
-args - the arguments passed by the user as described in the `args` field of the `pull` or `push` decorator.
-
-working\_dir - the directory to place the acquired file in, the name of the file is returned by the upload function.
-
 ## Additional
 
-### Configuration File
-
-Some scales are more complex than others and require variables, this is where the configuration file comes in.
-It must be named as follows `<SCALE_NAME.conf>`, written in YAML and reside in the scale's folder.
-In a scale it is access like so:
-
-```python
-from snake import config
-
-
-config.scale_configs['SCALE_NAME']['var']:
-```
+Additional information about scales.
 
 ### Formatting
 
-JSON is not always the best format for a command.
-Both `Commands` and `Interface` support the ability to provide additional formats for commands.
-The currently supported formats are: plaintext, and markdown.
-Very little work is required to add support, the function must be placed in the subclass and look like the following: `<FUNCTION_NAME>_<FORMAT>`.
-Below is an example for the `sha512_digest` function.
+After reading the above it would be logical to conclude that scales returning output only support JSON, but this would be incorrect.
+Any function that has the requirement to output in JSON can be reformatted using helper functions.
+These helper functions expect JSON input and are expected to reformat it to the desired format.
+
+> Note: Currently supported formats: JSON, Markdown, & Plaintext.
+
+For Snake to accept the helper function to a command a couple of conditions must be met:
+- the helper function must be placed in the same subclass as the command function it is to help.
+- the helper function's name must adhere to the format: `<FUNCTION_NAME>_<FORMAT>`.
+
+So, to provide the `sha512_digest` function above with plaintext support the following would need to be done:
 
 ```python
 [snip]
