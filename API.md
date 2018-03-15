@@ -13,7 +13,7 @@ There are two command routes: one for handling single commands and the other for
 
 > /command<br>
 > get, post<br>
-<br>
+>
 > /commands<br>
 > get, post<br>
 
@@ -159,10 +159,10 @@ These routes are used to handle the manipulation and retrieval of file metadata 
 
 > /file/\<sha256_digest\><br>
 > delete, get, patch, put<br>
-<br>
+>
 > /file/\<sha256_digest\>/hex<br>
 > get<br>
-<br>
+>
 > /files<br>
 > get<br>
 
@@ -290,7 +290,7 @@ These routes are used to handle the manipulation and retrieval of memory metadat
 
 > /memory/\<sha256_digest\><br>
 > delete, get, patch, put<br>
-<br>
+>
 > /memories<br>
 > get<br>
 
@@ -407,10 +407,10 @@ These routes are used to retrieve, modify and remove notes related to samples.
 
 > /note/\<sha256_digest\><br>
 > delete, get, patch, put<br>
-<br>
+>
 > /note<br>
 > post<br>
-<br>
+>
 > /notes<br>
 > get, post<br>
 
@@ -535,16 +535,16 @@ These routes are used to interact with scales.
 
 > /scale/\<scale\><br>
 > get<br>
-<br>
+>
 > /scale/\<scale\>/commands<br>
 > get<br>
-<br>
+>
 > /scale/\<scale\>/interface<br>
 > get, post<br>
-<br>
+>
 > /scale/\<scale\>/upload<br>
 > get, post<br>
-<br>
+>
 > /scales<br>
 > get<br>
 
@@ -681,15 +681,29 @@ curl 'http://127.0.0.1/scales'
 These routes are used to interact with the store.
 
 ### Supported Methods
-
+> /store/\<sha256_digest\><br>
+> get<br>
+>
 > /store<br>
 > get<br>
+
+### Store (Single)
+
+This route is used to retrieve information about a given sample in the store (i.e. a valid hash for any file type).
+
+#### GET
+
+The `GET` for a sample in store will retrieve the metadata for a given sample (hash).
+
+```bash
+curl 'http://127.0.0.1/store/509ff0dfba1798794948c303f5ef37401625c737f750e46773b93e5c77721ef0'
+```
 
 ### Store
 
 This route is used to retrieve information from the store (i.e. all sample - files & memories).
 
-### GET
+#### GET
 
 The `GET` for store will allow retrieval of multiple samples from Snake's database.
 
@@ -727,10 +741,10 @@ These routes are used to upload samples.
 
 > /upload/file<br>
 > post<br>
-<br>
+>
 > /upload/files<br>
 > post<br>
-<br>
+>
 > /upload/memory<br>
 > post<br>
 
